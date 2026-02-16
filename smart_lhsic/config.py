@@ -1,0 +1,5 @@
+SEED = 42
+K = 32
+SIGMA = "auto"
+USE_CORRELATION = True
+BATCH_SIZE = 512
