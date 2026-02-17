@@ -11,13 +11,13 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from lightgbm import LGBMRegressor
 
-from smart_lhsic.lhsic import lhsic_features
+from forgex.lhsic import lhsic_features
 
 warnings.filterwarnings("ignore")
 
 TOP_K = 100
 RANDOM_STATE = 42
-SCALES = [50_000, 100_000]
+SCALES = [50_000]
 
 
 def memory_usage_mb():
@@ -88,7 +88,6 @@ def run_scale_benchmark(X_full, y_full, n_samples):
     X_tr = scaler.fit_transform(X_tr)
     X_te = scaler.transform(X_te)
 
-    # -------- Baseline model --------
     t0 = time.time()
     clf = LGBMRegressor(random_state=RANDOM_STATE, verbose=-1)
     clf.fit(X_tr, y_tr)
@@ -99,7 +98,6 @@ def run_scale_benchmark(X_full, y_full, n_samples):
     )
     results["time_model"] = time.time() - t0
 
-    # -------- Pearson --------
     t0 = time.time()
 
     y_centered = y_tr - y_tr.mean()
@@ -116,7 +114,6 @@ def run_scale_benchmark(X_full, y_full, n_samples):
     r_corr = np.argsort(np.nan_to_num(corr))[::-1]
     results["time_pearson"] = time.time() - t0
 
-    # -------- ANOVA --------
     t0 = time.time()
 
     f_vals, _ = f_regression(X_tr, y_tr)
@@ -124,7 +121,6 @@ def run_scale_benchmark(X_full, y_full, n_samples):
 
     results["time_anova"] = time.time() - t0
 
-    # -------- Mutual Info --------
     t0 = time.time()
 
     mi = mutual_info_regression(
@@ -134,7 +130,6 @@ def run_scale_benchmark(X_full, y_full, n_samples):
 
     results["time_mi"] = time.time() - t0
 
-    # -------- HSIC --------
     t0 = time.time()
 
     lhsic_scores = lhsic_features(X_tr, y_tr)
@@ -142,7 +137,6 @@ def run_scale_benchmark(X_full, y_full, n_samples):
 
     results["time_lhsic"] = time.time() - t0
 
-    # -------- Evaluation --------
     def evaluate(indices):
         clf = LGBMRegressor(random_state=RANDOM_STATE, verbose=-1)
         clf.fit(X_tr[:, indices], y_tr)

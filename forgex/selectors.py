@@ -32,11 +32,16 @@ class HSICSelector(BaseEstimator, TransformerMixin):
 
         X = handle_nan(X, self.nan_strategy)
 
-        # target NaNs are fatal
         if np.isnan(y).any():
             raise ValueError("Target y contains NaN values.")
 
+        if X.shape[1] == 0:
+            raise ValueError("X contains zero features.")
+
         self.n_features_in_ = X.shape[1]
+
+        if hasattr(X, "columns"):
+            self.feature_names_in_ = np.array(X.columns)
 
         self.weights_ = lhsic_features(
             X,
@@ -47,9 +52,9 @@ class HSICSelector(BaseEstimator, TransformerMixin):
         )
 
         self.mask_ = self._build_mask(self.weights_)
-        self.indices_ = np.where(self.mask_)[0]
+        self.indices_ = np.flatnonzero(self.mask_)
 
-        if len(self.indices_) == 0:
+        if self.indices_.size == 0:
             raise ValueError("No features selected.")
 
         return self
@@ -61,12 +66,15 @@ class HSICSelector(BaseEstimator, TransformerMixin):
         X = handle_nan(X, self.nan_strategy)
 
         if X.shape[1] != self.n_features_in_:
-            raise ValueError("Feature count mismatch between fit and transform.")
+            raise ValueError(
+                "Feature count mismatch between fit and transform."
+            )
 
         return X[:, self.mask_]
 
     def fit_transform(self, X, y):
-        return self.fit(X, y).transform(X)
+        self.fit(X, y)
+        return self.transform(X)
 
     def _build_mask(self, weights):
         n_features = len(weights)
@@ -92,7 +100,6 @@ class HSICSelector(BaseEstimator, TransformerMixin):
             if self.k_features > n_features:
                 raise ValueError("k_features exceeds feature count.")
 
-            # faster selection
             idx = np.argpartition(
                 weights, -self.k_features
             )[-self.k_features:]
@@ -111,7 +118,6 @@ class HSICSelector(BaseEstimator, TransformerMixin):
             cutoff = np.percentile(weights, 100 - self.percentile)
             return weights >= cutoff
 
-        # default: keep all
         return np.ones(n_features, dtype=bool)
 
     def get_support(self):
